@@ -46,6 +46,8 @@ jobs:
           owner: ${{ inputs.scope == 'public' && github.repository_owner || matrix.owner }}
           repositories: ${{ inputs.scope == 'public' && 'repo-graph' || '' }}
           permission-contents: read
+          # Renovate's first query lists issues, which GitHub refuses on a private repository without this.
+          permission-issues: read
 
       - name: List repositories
         id: repos
