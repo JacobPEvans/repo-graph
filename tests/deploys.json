@@ -11,5 +11,6 @@
     "computed": {"repository": "${each.key}"}}}]}},
   {"repo": "acme/ops", "file": "templates.tf", "hcl": {"resource": {"semaphoreui_project_template": {
     "backup": [{"name": "app-backup", "repository_id": "${semaphoreui_project_repository.ansible[\"apps/app\"].id}"}],
+    "indexed": [{"name": "indexed", "repository_id": "${semaphoreui_project_repository.ansible[0].id}"}],
     "all": [{"name": "${each.key}", "repository_id": "${semaphoreui_project_repository.ansible[each.value].id}"}]}}}}
 ]

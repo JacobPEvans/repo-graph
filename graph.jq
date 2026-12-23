@@ -49,7 +49,7 @@ def relation:
 | {
     directed: true, multigraph: true,
     graph: {unresolved: ($references + $targets | map(.to | select($known[.] | not)) | unique)},
-    nodes: [
+    nodes: ([
       $repos[0][] | .owner.login as $owner
       | select(((.archived or .fork) | not) or (.full_name | IN($linked[])))
       | {id: .full_name, label: .full_name, community: ($owners | index($owner)), community_name: $owner,
@@ -58,6 +58,6 @@ def relation:
       id, label, community_name: .system,
       community: (.system as $system | ($owners | length) + (["Semaphore", "Terrakube"] | index($system))),
       file_type: "deploy", source_file: .file, description: ""
-    })),
+    }))),
     links: $links
   }

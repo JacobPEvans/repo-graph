@@ -152,6 +152,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SCOPE: ${{ inputs.scope }}
+          SEMAPHORE_ROOT: ${{ inputs.semaphore_root }}
         run: |
           mkdir site
           jq -s 'add' reports/*/repos.json > repos.json
@@ -159,6 +160,10 @@ jobs:
             jq -e 'all(.[]; .visibility == "public")' repos.json > /dev/null
           fi
           find reports -name tofu.json -exec cat {} + | jq -s -f deploys.jq > deploys.json
+          if [[ -n "$SEMAPHORE_ROOT" ]] && ! jq -e 'any(.[]; .system == "Semaphore")' deploys.json > /dev/null; then
+            echo "::error::No Semaphore template was found under $SEMAPHORE_ROOT."
+            exit 1
+          fi
           graph() {
             jq -s --slurpfile repos repos.json --slurpfile aliases aliases.json --slurpfile deploys deploys.json \
               -f graph.jq reports/*/report.json
