@@ -53,7 +53,8 @@ def relation:
       $repos[0][] | .owner.login as $owner
       | select(((.archived or .fork) | not) or (.full_name | IN($linked[])))
       | {id: .full_name, label: .full_name, community: ($owners | index($owner)), community_name: $owner,
-         file_type: "repo", source_file: .html_url, description: (.description // "")}
+         file_type: "repo", source_file: .html_url, description: (.description // ""),
+         topics: (.topics // [])}
     ] + ($targets | unique_by(.id) | map({
       id, label, community_name: .system,
       community: (.system as $system | ($owners | length) + (["Semaphore", "Terrakube"] | index($system))),
