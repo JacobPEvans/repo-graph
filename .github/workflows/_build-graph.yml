@@ -154,8 +154,9 @@ jobs:
           jq '[.nodes[] | {key: (.community | tostring), value: .community_name}] | from_entries' \
             site/graph.json > site/.graphify_labels.json
           uvx --from "graphifyy==$GRAPHIFY_VERSION" graphify export html --graph site/graph.json --no-hulls
-          mv site/graph.html site/index.html
-          rm site/.graphify_labels.json
+          sed 's|<title>.*</title>|<title>Repository dependency graph</title>|' site/graph.html > site/index.html
+          grep -q '<title>Repository dependency graph</title>' site/index.html
+          rm site/graph.html site/.graphify_labels.json
           google-chrome --headless=new --hide-scrollbars --window-size=1600,900 --virtual-time-budget=20000 \
             --screenshot="$PWD/site/preview.png" "file://$PWD/site/index.html"
           test -s site/preview.png
