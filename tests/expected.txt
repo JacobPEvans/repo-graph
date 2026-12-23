@@ -1,0 +1,9 @@
+acme/app extends/renovate-preset Acme/ci
+acme/app calls/reusable-workflow Acme/ci
+acme/app requires/ansible-galaxy acme/collection
+acme/app uses/tofu-module acme/module
+acme/app uses/action acme/setup
+acme/app imports/nix-flake acme/shells
+acme/app requires/version-pin other/collector
+unresolved acme/hidden
+nodes 7

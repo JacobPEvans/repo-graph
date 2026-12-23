@@ -1,0 +1,34 @@
+{
+  "problems": [],
+  "repositories": {
+    "acme/app": {
+      "packageFiles": {
+        "nix": [{"packageFile": "flake.nix", "deps": [
+          {"depName": "shells", "packageName": "https://github.com/acme/old-shells"},
+          {"depName": "nixpkgs", "packageName": "https://github.com/NixOS/nixpkgs"}
+        ]}],
+        "regex": [{"packageFile": "flake.nix", "deps": [
+          {"depName": "acme/shells", "packageName": "acme/shells", "currentValue": "v0"},
+          {"depName": "other/collector", "packageName": "other/collector", "currentValue": "v2"}
+        ]}],
+        "github-actions": [{"packageFile": ".github/workflows/ci.yml", "deps": [
+          {"depName": "Acme/ci", "packageName": "Acme/ci", "depType": "workflow", "currentValue": "v1"},
+          {"depName": "acme/setup", "packageName": "acme/setup", "depType": "action", "currentValue": "v1"},
+          {"depName": "actions/checkout", "packageName": "actions/checkout", "depType": "action"}
+        ]}],
+        "ansible-galaxy": [{"packageFile": "requirements.yml", "deps": [
+          {"depName": "github.com/acme/collection", "packageName": "https://github.com/acme/collection.git", "currentValue": "v3"}
+        ]}],
+        "terraform": [{"packageFile": "main.tf", "deps": [
+          {"depName": "github.com/acme/module", "packageName": "acme/module", "currentValue": "v4"},
+          {"depName": "hidden", "packageName": "git::https://github.com/acme/hidden.git"}
+        ]}],
+        "renovate-config": [{"packageFile": "renovate.json", "deps": [
+          {"depName": "acme/ci", "packageName": "acme/ci"},
+          {"depName": "acme/app", "packageName": "acme/app"}
+        ]}]
+      }
+    },
+    "acme/ci": {}
+  }
+}
