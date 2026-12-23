@@ -15,6 +15,10 @@ on:
         description: Repositories to include, `public` or `all`. Only a private repository may use `all`.
         type: string
         default: public
+      semaphore_root:
+        description: Directory that declares the Semaphore templates, as `owner/repository/path`. Scope `all` only.
+        type: string
+        default: ""
     secrets:
       GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY:
         required: true
@@ -78,6 +82,7 @@ jobs:
           RENOVATE_REQUIRE_CONFIG: optional
           RENOVATE_REPORT_TYPE: file
           RENOVATE_REPORT_PATH: /tmp/renovate-report.json
+          RENOVATE_PERSIST_REPO_DATA: ${{ inputs.scope != 'public' }}
           RENOVATE_USERNAME: repo-graph[bot]
           RENOVATE_GIT_AUTHOR: repo-graph[bot] <repo-graph@users.noreply.github.com>
           # Both managers are off in the shared preset. Forcing a manager replaces its whole
@@ -93,6 +98,26 @@ jobs:
         run: |
           jq -e --arg names "$NAMES" '(.repositories | length) == ($names | split(",") | length)' /tmp/renovate-report.json
           cp /tmp/renovate-report.json report/report.json
+
+      # Renovate leaves its checkouts behind, so the deploy configuration is read from those.
+      - name: Read the deploy configuration
+        if: inputs.scope != 'public' && steps.repos.outputs.names != ''
+        env:
+          OWNER: ${{ matrix.owner }}
+          SEMAPHORE_ROOT: ${{ inputs.semaphore_root }}
+          # renovate: datasource=docker depName=tmccombs/hcl2json
+          HCL2JSON: tmccombs/hcl2json:0.6.9@sha256:ef5c94eddaf8c364c171f50de7ff22477d68ab787d080e9c43d5c6e0be01af3c
+        run: |
+          set -o pipefail
+          cd /tmp/renovate/repos/github
+          {
+            grep -rlE '^[[:space:]]*cloud[[:space:]]*\{' --include='*.tf' "$OWNER" || true
+            if [[ "$SEMAPHORE_ROOT" == "$OWNER"/* ]]; then find "$SEMAPHORE_ROOT" -maxdepth 1 -name '*.tf'; fi
+          } | sort -u | while read -r file; do
+            docker run --rm -v "$PWD:/src:ro" "$HCL2JSON" "/src/$file" |
+              jq --arg file "$file" '($file | split("/")) as $path
+                | {repo: ($path[0:2] | join("/")), file: ($path[2:] | join("/")), hcl: .}'
+          done | jq -s . > "$GITHUB_WORKSPACE/report/tofu.json"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -133,7 +158,11 @@ jobs:
           if [[ "$SCOPE" == public ]]; then
             jq -e 'all(.[]; .visibility == "public")' repos.json > /dev/null
           fi
-          graph() { jq -s --slurpfile repos repos.json --slurpfile aliases aliases.json -f graph.jq reports/*/report.json; }
+          find reports -name tofu.json -exec cat {} + | jq -s -f deploys.jq > deploys.json
+          graph() {
+            jq -s --slurpfile repos repos.json --slurpfile aliases aliases.json --slurpfile deploys deploys.json \
+              -f graph.jq reports/*/report.json
+          }
 
           # A name outside the list may be a repository that moved; GitHub redirects it to the current one.
           echo '{}' > aliases.json
@@ -146,7 +175,7 @@ jobs:
 
           # Only the count is kept: an unresolved name can be a repository this scope must not show.
           graph | jq '.graph.unresolved |= length' > site/graph.json
-          jq -r '"\(.nodes | length) repositories, \(.links | length) links, \(.graph.unresolved) unresolved names"' \
+          jq -r '"\(.nodes | map(select(.file_type == "repo")) | length) repositories, \(.links | length) links, \(.graph.unresolved) unresolved names"' \
             site/graph.json | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Render the page and its preview

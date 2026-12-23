@@ -1,0 +1,15 @@
+[
+  {"repo": "acme/infra", "file": "versions.tf", "hcl": {"terraform": [{"cloud": [{"workspaces": [{"name": "infra"}]}]}]}},
+  {"repo": "acme/module", "file": "main.tf", "hcl": {"terraform": [{"cloud": [{"workspaces": [{"tags": ["module"]}]}]}]}},
+  {"repo": "acme/app", "file": "main.tf", "hcl": {"terraform": [{"required_version": ">= 1.11"}]}},
+  {"repo": "acme/ops", "file": "variables.tf", "hcl": {"variable": {"ansible_repositories": [{"default": {
+    "app": {"url": "https://github.com/acme/app.git", "branch": "v1"},
+    "shells": {"url": "https://github.com/acme/old-shells.git", "branch": "v1"}}}]}}},
+  {"repo": "acme/ops", "file": "catalog.tf", "hcl": {"locals": [{"count": 3, "templates": {
+    "app-site": {"repository": "app", "playbook": "site.yml"},
+    "shells-sync": {"repository": "ops/shells@develop"},
+    "computed": {"repository": "${each.key}"}}}]}},
+  {"repo": "acme/ops", "file": "templates.tf", "hcl": {"resource": {"semaphoreui_project_template": {
+    "backup": [{"name": "app-backup", "repository_id": "${semaphoreui_project_repository.ansible[\"apps/app\"].id}"}],
+    "all": [{"name": "${each.key}", "repository_id": "${semaphoreui_project_repository.ansible[each.value].id}"}]}}}}
+]

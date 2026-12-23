@@ -5,5 +5,10 @@ acme/app uses/tofu-module acme/module
 acme/app uses/action acme/setup
 acme/app imports/nix-flake acme/shells
 acme/app requires/version-pin other/collector
+semaphore/app-backup uses/semaphore-template acme/app
+semaphore/app-site uses/semaphore-template acme/app
+semaphore/shells-sync uses/semaphore-template acme/shells
+terrakube/acme/module/main.tf uses/terrakube-workspace acme/module
+terrakube/infra uses/terrakube-workspace acme/infra
 unresolved acme/hidden
-nodes 7
+nodes 13

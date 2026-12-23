@@ -21,10 +21,19 @@ name, or hide an organization. An arrow points from a repository to what it depe
 
 References inside scripts, and flakes without a `flake.lock`, do not appear.
 
+A private build can also link what deploys a repository. The public graph has none of these:
+
+| Kind | Source |
+| --- | --- |
+| `terrakube-workspace` | A `cloud` block in OpenTofu |
+| `semaphore-template` | A template in the OpenTofu directory that `semaphore_root` names |
+
+A template that takes its repository from an inventory does not appear.
+
 ## How it works
 
 1. [Renovate](https://github.com/renovatebot/renovate) reads every repository in extract mode. It opens nothing.
-2. [`graph.jq`](graph.jq) turns the reports into one `graph.json`.
+2. [`graph.jq`](graph.jq) turns the reports into one `graph.json`. [`deploys.jq`](deploys.jq) adds the deploy links.
 3. [Graphify](https://github.com/Graphify-Labs/graphify) renders the page.
 
 The [Publish](.github/workflows/publish.yml) workflow does this every day.
