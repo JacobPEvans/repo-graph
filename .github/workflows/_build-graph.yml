@@ -203,8 +203,9 @@ jobs:
           google-chrome --headless=new --hide-scrollbars --window-size=1600,900 --virtual-time-budget=20000 \
             --screenshot="$PWD/site/preview.png" http://127.0.0.1:8000/
           test -s site/preview.png
+          # The count reaches the status line only after the layout finishes.
           google-chrome --headless=new --virtual-time-budget=20000 --dump-dom http://127.0.0.1:8000/ |
-            grep -q "Click one to trace it"
+            grep -qE 'aria-live="polite">[0-9]+ (repositories|boxes)\.'
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
