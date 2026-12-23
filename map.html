@@ -29,9 +29,9 @@ button:hover{background:#111;color:#fff}
 <label class="tick"><input type="checkbox" id="ups" checked>Include what they inherit from</label>
 <p id="say" aria-live="polite">Loading the map…</p><a href="graph.html">Network view</a><button id="fit">Show all</button></header>
 <main id="map" role="img" aria-label="Map of repositories, shared defaults at the top. Use Trace a repository to explore it by keyboard."></main>
-<script crossorigin="anonymous" integrity="sha384-G7RH8ez7kpffN3O+tRxwnt/61VCdW5K2Ul6vdYDqeTaTn4qE2hfnIQhqVgjN6eXJ" src="https://cdn.jsdelivr.net/npm/elkjs@0.12.2/lib/elk.bundled.js"></script>
-<script crossorigin="anonymous" integrity="sha384-pT6fKPailJifTmIa6GL1xAvPlHg4V4qSyBkIqkm+5COPhcCegbxvDjXt81Pgm3uU" src="https://cdn.jsdelivr.net/npm/cytoscape@3.35.1/dist/cytoscape.min.js"></script>
-<script crossorigin="anonymous" integrity="sha384-/1El4JjOxqz9oKf1oEGXOwiaiFbwHO+6JzCS9l2oJ6/Ez2+3W6y+NeIbJht+pUoR" src="https://cdn.jsdelivr.net/npm/cytoscape-elk@2.4.0/dist/cytoscape-elk.js"></script>
+<script crossorigin="anonymous" integrity="sha512-ZUzcjoUUHfp4aMW4lvc9FmRtnRRsTRnfXcFgR6n8sAZyIK/+vxMxo9cnME5wMwG6KJdMD/HcStj5520vskz3Kg==" src="https://cdnjs.cloudflare.com/ajax/libs/elkjs/0.12.2/elk.bundled.js"></script>
+<script crossorigin="anonymous" integrity="sha512-fVJZBJFQRvDqfPJE7Srn85qL1yGxeevqgvBmxliQijV/qjJnWfFjEJWFqeqHBHIKtKfVXJvm+mRU+wB8xihl6w==" src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.35.1/cytoscape.min.js"></script>
+<script crossorigin="anonymous" integrity="sha512-N/IoSyzuq2Wj3rtRy5Xd/5lwNdc0C4baK0mEhXOqnrT3DZPGC8oxHyqpebKa2Wr4JHNYpJz4WibyewA6knwVUg==" src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape-elk/2.4.0/cytoscape-elk.js"></script>
 <script type="module">
 const G=await fetch('graph.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).catch(e=>{document.getElementById('say').textContent='The graph data did not load. Reload the page to try again.';throw e});
 const KIND={'reusable-workflow':'GitHub Actions','action':'GitHub Actions','renovate-preset':'Renovate presets','nix-flake':'Nix flakes','tofu-module':'OpenTofu modules','ansible-galaxy':'Ansible collections','version-pin':'Version pins','pre-commit':'Pre-commit hooks','terrakube-workspace':'Terrakube workspaces','semaphore-template':'Semaphore templates'};
