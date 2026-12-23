@@ -14,8 +14,9 @@
       | (.workspaces[0].name | literal) // null
       | {id: "terrakube/\(. // "\($f.repo)/\($f.file)")", label: (. // "set at run time (\($f.repo))"),
          system: "Terrakube", kind: "terrakube-workspace", repo: $f.repo, file: $f.file} ),
-    ( .hcl.locals[]? | .[] | objects | to_entries[]
-      | .key as $name | .value | objects | .repository | literal | repository_url
+    # A template entry has a playbook, or its own name when a resource iterates over it.
+    ( .hcl.locals[]? | .[] | objects | to_entries[] | select(.value | objects | .playbook or .name)
+      | (.value.name // .key) as $name | .value.repository | literal | repository_url
       | template($name; .; $f.file) ),
     ( .hcl.resource.semaphoreui_project_template // {} | .[][]
       | (.name | literal) as $name
