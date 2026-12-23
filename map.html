@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Repository map</title>
+<meta name="description" content="Every repository in its own box, shared defaults at the top. Filter by area or link type, and trace what a change could affect.">
+<meta name="viewport" content="width=device-width">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;background:#fff;color:#111;font:16px/1.4 Archivo,Helvetica,Arial,sans-serif}
+header{padding:12px 16px;border-top:8px solid #111;border-bottom:2px solid #111;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:end}
+h1{font-size:clamp(22px,2.6vw,30px);line-height:1.05;margin:0 auto 0 0;align-self:center}
+label{font-size:14px;font-weight:700;display:grid;gap:2px;flex:0 1 220px}
+@media(max-width:600px){h1{flex-basis:100%}label{flex:1 1 140px}}
+label.tick{flex:none;display:flex;align-items:center;gap:8px;height:44px;font-weight:400}
+.tick input{width:20px;height:20px;accent-color:#111}
+select,button,input[list]{width:100%;font:inherit;font-size:16px;height:44px;min-width:44px;padding:0 12px;border:2px solid #111;border-radius:0;background:#fff;color:#111;max-width:100%}
+select,button{cursor:pointer}
+button{font-weight:700;width:auto}
+a{color:inherit}
+button:hover{background:#111;color:#fff}
+:focus-visible{outline:3px solid #e4002b;outline-offset:2px}
+#say{flex:1 1 320px;margin:0;min-height:1.4em;align-self:center}
+#map{flex:1;min-height:0}
+</style></head><body>
+<header><h1>Repository map</h1>
+<label>Area<select id="area"></select></label>
+<label>Link type<select id="kind"></select></label>
+<label>Trace a repository<input id="find" list="names" placeholder="Type a name" autocomplete="off"><datalist id="names"></datalist></label>
+<label class="tick"><input type="checkbox" id="ups" checked>Include what they inherit from</label>
+<p id="say" aria-live="polite">Loading the map…</p><a href="graph.html">Network view</a><button id="fit">Show all</button></header>
+<main id="map" role="img" aria-label="Map of repositories, shared defaults at the top. Use Trace a repository to explore it by keyboard."></main>
+<script crossorigin="anonymous" integrity="sha384-G7RH8ez7kpffN3O+tRxwnt/61VCdW5K2Ul6vdYDqeTaTn4qE2hfnIQhqVgjN6eXJ" src="https://cdn.jsdelivr.net/npm/elkjs@0.12.2/lib/elk.bundled.js"></script>
+<script crossorigin="anonymous" integrity="sha384-pT6fKPailJifTmIa6GL1xAvPlHg4V4qSyBkIqkm+5COPhcCegbxvDjXt81Pgm3uU" src="https://cdn.jsdelivr.net/npm/cytoscape@3.35.1/dist/cytoscape.min.js"></script>
+<script crossorigin="anonymous" integrity="sha384-/1El4JjOxqz9oKf1oEGXOwiaiFbwHO+6JzCS9l2oJ6/Ez2+3W6y+NeIbJht+pUoR" src="https://cdn.jsdelivr.net/npm/cytoscape-elk@2.4.0/dist/cytoscape-elk.js"></script>
+<script type="module">
+const G=await fetch('graph.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).catch(e=>{document.getElementById('say').textContent='The graph data did not load. Reload the page to try again.';throw e});
+const KIND={'reusable-workflow':'GitHub Actions','action':'GitHub Actions','renovate-preset':'Renovate presets','nix-flake':'Nix flakes','tofu-module':'OpenTofu modules','ansible-galaxy':'Ansible collections','version-pin':'Version pins','pre-commit':'Pre-commit hooks','terrakube-workspace':'Terrakube workspaces','semaphore-template':'Semaphore templates'};
+// A repository belongs to every area that one of its GitHub topics names. The first is its main area.
+const TOPICS={'Cribl':['cribl','cribl-pack','cribl-edge','cribl-stream'],'Splunk':['splunk','splunk-app'],'Ansible':['ansible','ansible-collection','ansible-role'],'Nix':['nix','nix-flakes','nix-darwin','home-manager'],'OpenTofu':['opentofu','terraform','terrakube'],'AI skills':['agent-skills'],'AI agents':['ai-agents','ai','claude-code','agent-skills','llm','codex','mcp'],'GitHub defaults':['organization-defaults','community-health-files','github-actions']};
+const areas=n=>{
+  if(n.file_type==='deploy')return[n.community_name];
+  const a=Object.keys(TOPICS).filter(k=>TOPICS[k].some(t=>n.topics.includes(t)));
+  return n.id.endsWith('/.github')?[...new Set(['GitHub defaults',...a])]:a.length?a:['Other']};
+const FILL={'GitHub defaults':'#cbd5e1','Nix':'#93c5fd','Ansible':'#fca5a5','OpenTofu':'#fde047','Cribl':'#86efac','Splunk':'#fdba74','AI skills':'#f0abfc','AI agents':'#d8b4fe','Semaphore':'#67e8f9','Terrakube':'#bef264','Other':'#e5e7eb'};
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const repo=new Map(G.nodes.map(n=>[n.id,{areas:areas(n),url:n.file_type==='repo'&&n.source_file,name:n.file_type==='deploy'||n.id.endsWith('/.github')?n.label:n.label.split('/')[1]}]));
+const links=G.links.map(l=>({from:l.source,to:l.target,kind:KIND[l.context]||l.context}));
+const options=(all,vals)=>`<option value="">${all}</option>`+[...new Set(vals)].sort().map(v=>`<option value="${esc(v)}">${esc(v)} (${vals.filter(x=>x===v).length})</option>`).join('');
+$('area').innerHTML=options('All areas',[...repo.values()].flatMap(r=>r.areas));$('kind').innerHTML=options('All link types',links.map(l=>l.kind));
+const font='Archivo,Helvetica,Arial,sans-serif',pen=document.createElement('canvas').getContext('2d');pen.font='13px '+font;
+
+const cy=cytoscape({container:$('map'),minZoom:.08,maxZoom:4,autoungrabify:true,boxSelectionEnabled:false,style:[
+ {selector:'node',style:{shape:'round-rectangle','font-family':font,'font-size':13}},
+ {selector:'.repo',style:{label:'data(name)',width:'data(w)',height:26,'text-valign':'center','background-color':'data(fill)','border-width':1,'border-color':'#111'}},
+ {selector:'.hub',style:{'border-width':2.5}},
+ {selector:'.extra',style:{'background-color':'#fff','border-style':'dashed'}},
+ {selector:'.frame',style:{label:'data(name)','font-weight':'bold','text-valign':'top','text-margin-y':-3,'background-color':'data(fill)','background-opacity':.28,'border-width':1.5,'border-color':'data(fill)',padding:10,events:'no'}},
+ {selector:'edge',style:{width:1.3,'line-color':'#7a8594',events:'no'}},
+ {selector:'.link',style:{display:'none'}},
+ {selector:'.dim',style:{opacity:.13}},
+ {selector:'.link.hit',style:{display:'element',width:1.8,'line-color':'#e4002b','curve-style':'round-taxi','taxi-direction':'downward','target-arrow-shape':'triangle','target-arrow-color':'#e4002b','arrow-scale':.8}},
+ {selector:'.pick',style:{'border-width':4,'border-color':'#e4002b'}}]});
+
+// Frames hold one area at one level, so lines between frames always point down.
+function frames(){
+  const loops=cy.elements().tarjanStronglyConnected().components.map(c=>c.nodes()),of=new Map,lv=new Map,out=new Map;
+  loops.forEach(c=>c.forEach(n=>{of.set(n.id(),c)}));
+  const level=c=>{if(!lv.has(c))lv.set(c,Math.max(-1,...c.incomers('node').difference(c).map(n=>level(of.get(n.id()))))+1);return lv.get(c)};
+  for(const c of loops){
+    const area=repo.get(c[0].id()).areas[0],alone=c.length<2&&!c[0].degree(),key=c.length>1?'loop '+c[0].id():alone?'none':area+level(c);
+    if(!out.has(key))out.set(key,{id:'frame '+key,name:alone?'No links in this view':c.length>1?'Depend on each other':area,fill:FILL[alone?'Other':area],in:cy.collection()});
+    out.get(key).in=out.get(key).in.union(c)}
+  const list=[...out.values()],at=new Map(list.flatMap(f=>f.in.map(n=>[n.id(),f.id])));
+  const lines=new Set(cy.edges().map(e=>JSON.stringify([at.get(e.source().id()),at.get(e.target().id())])));
+  for(const f of list){
+    const w=Math.max(...f.in.map(n=>pen.measureText(n.data('name')).width))+22;
+    cy.add({data:{id:f.id,name:`${f.name} (${f.in.length})`,fill:f.fill},classes:'frame'});f.in.data('w',w).move({parent:f.id})}
+  cy.add([...lines].map(l=>JSON.parse(l)).filter(([a,b])=>a!==b).map(([source,target])=>({data:{source,target},classes:'line'})));
+  // Drop a line when a longer path already joins the same two frames.
+  const spare=cy.edges('.line').filter(e=>e.source().outgoers('.line').targets().difference(e.target()).some(n=>n.successors('node.frame').has(e.target())));
+  spare.remove();
+}
+let text='';
+function draw(){
+  const area=$('area').value,kind=$('kind').value,E=links.filter(l=>!kind||l.kind===kind),used=new Set(E.flatMap(l=>[l.from,l.to]));
+  cy.elements().remove();
+  cy.add([...repo].map(([id,r])=>({data:{id,name:r.name,fill:FILL[r.areas[0]]},classes:'repo'})));
+  cy.add(E.map(l=>({data:{source:l.to,target:l.from},classes:'link'})));
+  const match=cy.nodes().filter(n=>(!area||repo.get(n.id()).areas.includes(area))&&(!kind||used.has(n.id()))),extra=$('ups').checked?match.predecessors('node').difference(match):cy.collection();
+  match.union(extra).absoluteComplement().nodes().remove();
+  extra.addClass('extra');cy.nodes().filter(n=>n.outdegree()).addClass('hub');
+  text=cy.nodes().empty()?'Nothing matches both filters.':`${match.length} ${match.some(n=>!repo.get(n.id()).url)?'boxes':'repositories'}${extra.length?`, plus ${extra.length} they inherit from (dashed)`:''}. Click one to trace it.`;
+  $('names').innerHTML=cy.nodes().map(n=>n.id()).sort().map(i=>`<option value="${esc(i)}">`).join('');$('find').value='';$('say').textContent=text;
+  if(cy.nodes().empty())return;
+  $('say').textContent='Drawing the map…';
+  frames();
+  cy.elements('node,.line').layout({name:'elk',fit:false,stop:()=>{routes();show();$('say').textContent=text},
+    nodeLayoutOptions:n=>n.hasClass('frame')?{'elk.algorithm':'rectpacking','elk.aspectRatio':'1.9','elk.padding':'[top=34,left=10,bottom=10,right=10]','elk.spacing.nodeNode':'8'}:{},
+    elk:{algorithm:'layered','elk.direction':'DOWN','elk.edgeRouting':'ORTHOGONAL','elk.layered.mergeEdges':'true','elk.spacing.nodeNode':'22','elk.layered.spacing.nodeNodeBetweenLayers':'46','elk.spacing.componentComponent':'40'}}).run();
+}
+// cytoscape-elk applies ELK's routes to single boxes only, so apply them to the frames here.
+function routes(){
+  cy.edges('.line').forEach(e=>{
+    const [{startPoint:a,bendPoints=[],endPoint:b}]=e.scratch('elk').sections,dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+    const end=(p,n)=>`${p.x-n.position('x')}px ${p.y-n.position('y')}px`;
+    e.style({'edge-distances':'endpoints','source-endpoint':end(a,e.source()),'target-endpoint':end(b,e.target()),...bendPoints.length?{'curve-style':'segments',
+      'segment-weights':bendPoints.map(p=>((p.x-a.x)*dx+(p.y-a.y)*dy)/len**2).join(' '),'segment-distances':bendPoints.map(p=>(dx*(p.y-a.y)-dy*(p.x-a.x))/len).join(' ')}:{'curve-style':'straight'}})})
+}
+function show(){cy.resize();cy.fit(cy.nodes(),20);if(cy.zoom()>1.2){cy.zoom(1.2);cy.center()}}
+function trace(n){
+  const same=!n||n.hasClass('pick');cy.elements().removeClass('dim hit pick');$('say').textContent=text;
+  if(same){$('find').value='';return}
+  const links=cy.elements('.repo,.link'),up=n.predecessors('.repo,.link'),down=links.bfs({roots:n,directed:true}).path,hit=up.union(down).union(n);
+  cy.elements('.repo,.line').difference(hit).addClass('dim');hit.addClass('hit');n.addClass('pick');$('find').value=n.id();
+  $('say').innerHTML=`${repo.get(n.id()).url?`<a href="${esc(repo.get(n.id()).url)}">${esc(n.id())}</a>`:esc(n.data('name'))} inherits from ${up.nodes().difference(n).length}. A change to it could affect ${down.nodes().difference(n).length}.`;
+}
+cy.on('tap',e=>trace(e.target===cy||!e.target.hasClass('repo')?null:e.target));
+cy.on('mouseover mouseout','.repo',e=>$('map').style.cursor=e.type==='mouseover'?'pointer':'');
+$('find').onchange=()=>{const n=cy.getElementById($('find').value);if(n.nonempty()&&!n.hasClass('pick'))trace(n)};
+$('fit').onclick=show;
+for(const i of['area','kind','ups'])$(i).onchange=draw;
+draw();
+</script></body></html>

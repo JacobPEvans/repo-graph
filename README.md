@@ -4,8 +4,15 @@ An interactive map of how the public repositories in the JacobPEvans organizatio
 
 [![Repository dependency graph](https://jacobpevans.github.io/repo-graph/preview.png)](https://jacobpevans.github.io/repo-graph/)
 
-**[Open the graph](https://jacobpevans.github.io/repo-graph/)**. Click a repository to see its neighbors, search by
-name, or hide an organization. An arrow points from a repository to what it depends on.
+**[Open the graph](https://jacobpevans.github.io/repo-graph/)**. Shared defaults sit at the top, and each repository
+sits below what it depends on. Click or search for one to trace what it inherits from and what a change to it could
+affect. Filter by area or by kind of link. The [network view](https://jacobpevans.github.io/repo-graph/graph.html) shows
+the same links grouped by organization.
+
+## Areas
+
+A repository's GitHub topics decide its areas; `TOPICS` in [`map.html`](map.html) lists them. The first
+match is the frame it is drawn in, and the area filter uses every match.
 
 ## What a link means
 
@@ -34,7 +41,9 @@ A template that takes its repository from an inventory does not appear.
 
 1. [Renovate](https://github.com/renovatebot/renovate) reads every repository in extract mode. It opens nothing.
 2. [`graph.jq`](graph.jq) turns the reports into one `graph.json`. [`deploys.jq`](deploys.jq) adds the deploy links.
-3. [Graphify](https://github.com/Graphify-Labs/graphify) renders the page.
+3. [`map.html`](map.html) draws the map with [Cytoscape.js](https://js.cytoscape.org) and the
+   [ELK](https://eclipse.dev/elk/) layout.
+4. [Graphify](https://github.com/Graphify-Labs/graphify) renders the network view.
 
 The [Publish](.github/workflows/publish.yml) workflow does this every day.
 

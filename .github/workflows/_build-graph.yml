@@ -66,7 +66,7 @@ jobs:
           fi
           mkdir report
           gh api --paginate "orgs/$OWNER/repos?type=$SCOPE&per_page=100" |
-            jq -s 'add | map({full_name, owner: {login: .owner.login}, html_url, description, archived, fork, size, visibility})' \
+            jq -s 'add | map({full_name, owner: {login: .owner.login}, html_url, description, topics, archived, fork, size, visibility})' \
             > report/repos.json
           names=$(jq -r 'map(select((.archived or .fork or .size == 0) | not) | .full_name) | join(",")' report/repos.json)
           echo "names=$names" >> "$GITHUB_OUTPUT"
@@ -185,17 +185,26 @@ jobs:
           jq -r '"\(.nodes | map(select(.file_type == "repo")) | length) repositories, \(.links | length) links, \(.graph.unresolved) unresolved names"' \
             site/graph.json | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Render the page and its preview
+      - name: Render the pages and their preview
         run: |
           jq '[.nodes[] | {key: (.community | tostring), value: .community_name}] | from_entries' \
             site/graph.json > site/.graphify_labels.json
           uvx --from "graphifyy==$GRAPHIFY_VERSION" graphify export html --graph site/graph.json --no-hulls
-          sed 's|<title>.*</title>|<title>Repository dependency graph</title>|' site/graph.html > site/index.html
-          grep -q '<title>Repository dependency graph</title>' site/index.html
-          rm site/graph.html site/.graphify_labels.json
+          sed 's|<title>.*</title>|<title>Repository dependency graph</title>|' site/graph.html > page.html
+          grep -q '<title>Repository dependency graph</title>' page.html
+          mv page.html site/graph.html
+          rm site/.graphify_labels.json
+          cp map.html site/index.html
+
+          # The map reads graph.json, which a browser allows only over HTTP.
+          python3 -m http.server 8000 --bind 127.0.0.1 --directory site &
+          trap 'kill %1' EXIT
+          curl -sf --retry 10 --retry-connrefused -o /dev/null http://127.0.0.1:8000/
           google-chrome --headless=new --hide-scrollbars --window-size=1600,900 --virtual-time-budget=20000 \
-            --screenshot="$PWD/site/preview.png" "file://$PWD/site/index.html"
+            --screenshot="$PWD/site/preview.png" http://127.0.0.1:8000/
           test -s site/preview.png
+          google-chrome --headless=new --virtual-time-budget=20000 --dump-dom http://127.0.0.1:8000/ |
+            grep -q "Click one to trace it"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
