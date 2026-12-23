@@ -1,0 +1,47 @@
+name: Publish
+
+on:
+  schedule:
+    - cron: "37 10 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  graph:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/_build-graph.yml
+    with:
+      owners: >-
+        ["JacobPEvans", "JacobPEvans-ai", "dryvist", "jpe-ai-agents", "jpe-ansible", "jpe-cribl", "jpe-nix",
+        "jpe-openbao-plugin-secrets", "jpe-opentofu", "jpe-siem-observability", "jpe-splunk", "vct-cribl", "vct-splunk"]
+    secrets:
+      GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY: ${{ secrets.GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY }}
+
+  deploy:
+    name: Deploy
+    needs: graph
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: site
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -1,0 +1,167 @@
+# Reusable: build the repository dependency graph as a static site artifact named `site`.
+#
+# Renovate extracts each repository's references without opening anything, graph.jq turns the
+# reports into a Graphify graph, and Graphify renders the page.
+name: _build-graph
+
+on:
+  workflow_call:
+    inputs:
+      owners:
+        description: JSON array of the organizations to read.
+        type: string
+        required: true
+      scope:
+        description: Repositories to include, `public` or `all`. Only a private repository may use `all`.
+        type: string
+        default: public
+    secrets:
+      GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY:
+        required: true
+
+permissions: {}
+
+jobs:
+  extract:
+    name: Extract (${{ matrix.owner }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        owner: ${{ fromJSON(inputs.owners) }}
+    steps:
+      # Any token reads every public repository, so the public scope grants access to this one alone.
+      - name: Mint a read-only token
+        id: app-token
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3
+        with:
+          client-id: ${{ vars.GH_ACTION_RELEASE_PLEASE_APP_ID }}
+          private-key: ${{ secrets.GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY }}
+          owner: ${{ inputs.scope == 'public' && github.repository_owner || matrix.owner }}
+          repositories: ${{ inputs.scope == 'public' && 'repo-graph' || '' }}
+          permission-contents: read
+
+      - name: List repositories
+        id: repos
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          CALLER_TOKEN: ${{ github.token }}
+          OWNER: ${{ matrix.owner }}
+          SCOPE: ${{ inputs.scope }}
+        run: |
+          if [[ "$SCOPE" != public ]]; then
+            visibility=$(GH_TOKEN="$CALLER_TOKEN" gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)
+            if [[ "$visibility" != private ]]; then
+              echo "::error::Scope $SCOPE needs a private caller repository."
+              exit 1
+            fi
+          fi
+          mkdir report
+          gh api --paginate "orgs/$OWNER/repos?type=$SCOPE&per_page=100" |
+            jq -s 'add | map({full_name, owner: {login: .owner.login}, html_url, description, archived, fork, size, visibility})' \
+            > report/repos.json
+          names=$(jq -r 'map(select((.archived or .fork or .size == 0) | not) | .full_name) | join(",")' report/repos.json)
+          echo "names=$names" >> "$GITHUB_OUTPUT"
+
+      - name: Extract references
+        if: steps.repos.outputs.names != ''
+        uses: renovatebot/github-action@6207c0d561960041bfbfef7521f6603c895b286a # v48.0.4
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+        env:
+          RENOVATE_PLATFORM: github
+          RENOVATE_DRY_RUN: extract
+          RENOVATE_REPOSITORIES: ${{ steps.repos.outputs.names }}
+          RENOVATE_ONBOARDING: "false"
+          RENOVATE_REQUIRE_CONFIG: optional
+          RENOVATE_REPORT_TYPE: file
+          RENOVATE_REPORT_PATH: /tmp/renovate-report.json
+          RENOVATE_USERNAME: repo-graph[bot]
+          RENOVATE_GIT_AUTHOR: repo-graph[bot] <repo-graph@users.noreply.github.com>
+          # Both managers are off in the shared preset. Forcing a manager replaces its whole
+          # block, so the file patterns are repeated here.
+          RENOVATE_FORCE: >-
+            {"nix": {"enabled": true, "managerFilePatterns": ["/(^|/)flake\\.nix$/"]},
+            "pre-commit": {"enabled": true, "managerFilePatterns": ["/(^|/)\\.pre-commit-config\\.ya?ml$/"]}}
+
+      - name: Check that every repository was read
+        if: steps.repos.outputs.names != ''
+        env:
+          NAMES: ${{ steps.repos.outputs.names }}
+        run: |
+          jq -e --arg names "$NAMES" '(.repositories | length) == ($names | split(",") | length)' /tmp/renovate-report.json
+          cp /tmp/renovate-report.json report/report.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: report-${{ matrix.owner }}
+          path: report
+          retention-days: 7
+
+  build:
+    name: Build
+    needs: extract
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      # renovate: datasource=pypi depName=graphifyy
+      GRAPHIFY_VERSION: 0.9.61
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: JacobPEvans/repo-graph
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: report-*
+          path: reports
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Build the graph
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCOPE: ${{ inputs.scope }}
+        run: |
+          mkdir site
+          jq -s 'add' reports/*/repos.json > repos.json
+          if [[ "$SCOPE" == public ]]; then
+            jq -e 'all(.[]; .visibility == "public")' repos.json > /dev/null
+          fi
+          graph() { jq -s --slurpfile repos repos.json --slurpfile aliases aliases.json -f graph.jq reports/*/report.json; }
+
+          # A name outside the list may be a repository that moved; GitHub redirects it to the current one.
+          echo '{}' > aliases.json
+          graph | jq -r '.graph.unresolved[]' | while read -r name; do
+            if current=$(gh api "repos/$name" --jq .full_name 2> /dev/null); then
+              jq -n --arg old "$name" --arg new "$current" '{($old): $new}'
+            fi
+          done | jq -s 'add // {}' > resolved.json
+          mv resolved.json aliases.json
+
+          # Only the count is kept: an unresolved name can be a repository this scope must not show.
+          graph | jq '.graph.unresolved |= length' > site/graph.json
+          jq -r '"\(.nodes | length) repositories, \(.links | length) links, \(.graph.unresolved) unresolved names"' \
+            site/graph.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Render the page and its preview
+        run: |
+          jq '[.nodes[] | {key: (.community | tostring), value: .community_name}] | from_entries' \
+            site/graph.json > site/.graphify_labels.json
+          uvx --from "graphifyy==$GRAPHIFY_VERSION" graphify export html --graph site/graph.json --no-hulls
+          mv site/graph.html site/index.html
+          rm site/.graphify_labels.json
+          google-chrome --headless=new --hide-scrollbars --window-size=1600,900 --virtual-time-budget=20000 \
+            --screenshot="$PWD/site/preview.png" "file://$PWD/site/index.html"
+          test -s site/preview.png
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: site
+          retention-days: 7
