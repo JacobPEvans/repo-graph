@@ -1,5 +1,6 @@
 # Input (slurped): Renovate extract reports.
 # --slurpfile repos: GitHub repository objects. --slurpfile aliases: {"old/name": "current/name"}.
+# --slurpfile deploys: the output of deploys.jq, or [].
 # Output: a Graphify graph.json. A link points from the consumer to what it depends on.
 
 def slug:
@@ -28,6 +29,7 @@ def relation:
     | select($from != $to)
     | {from: $from, to: $to, kind: kind($manager), file: $file, ref: (.currentValue // .currentDigest)}
   ] as $references
+| ($deploys[0] | map(.to = (.repo | slug | $moved[.] // .))) as $targets
 | ($references | map(select($known[.from] and $known[.to]))) as $kept
 | ($kept
     | group_by([.from, .to])
@@ -38,16 +40,24 @@ def relation:
         source: $known[.[0].from], target: $known[.[0].to],
         relation: (.[0].kind | relation), context: .[0].kind, confidence: "EXTRACTED",
         source_file: (map(.file) | unique | join(", ")), refs: (map(.ref | values) | unique)
-      })) as $links
+      })
+    + ($targets | map(select($known[.to]) | {
+        source: .id, target: $known[.to], relation: "uses", context: .kind, confidence: "EXTRACTED",
+        source_file: .file, refs: []
+      }))) as $links
 | ([$links[] | .source, .target] | unique) as $linked
 | {
     directed: true, multigraph: true,
-    graph: {unresolved: ($references | map(.to | select($known[.] | not)) | unique)},
-    nodes: [
+    graph: {unresolved: ($references + $targets | map(.to | select($known[.] | not)) | unique)},
+    nodes: ([
       $repos[0][] | .owner.login as $owner
       | select(((.archived or .fork) | not) or (.full_name | IN($linked[])))
       | {id: .full_name, label: .full_name, community: ($owners | index($owner)), community_name: $owner,
          file_type: "repo", source_file: .html_url, description: (.description // "")}
-    ],
+    ] + ($targets | unique_by(.id) | map({
+      id, label, community_name: .system,
+      community: (.system as $system | ($owners | length) + (["Semaphore", "Terrakube"] | index($system))),
+      file_type: "deploy", source_file: .file, description: ""
+    }))),
     links: $links
   }
