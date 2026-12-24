@@ -23,6 +23,7 @@ select:hover,button:hover,input[list]:hover{border-color:var(--teal)}
 :focus-visible{outline:2px solid var(--coral);outline-offset:2px}
 #say{position:fixed;left:16px;bottom:16px;z-index:1;margin:0;max-width:calc(100vw - 32px);padding:8px 14px;border:1px solid var(--edge);border-radius:10px;background:var(--bar)}
 #map{flex:1;min-height:0}
+.still :is(header,#say){display:none}
 </style></head><body>
 <header><h1>Repository map</h1>
 <label>Area<select id="area"></select></label>
@@ -44,6 +45,8 @@ const areas=n=>{
   const a=Object.keys(TOPICS).filter(k=>TOPICS[k].some(t=>n.topics.includes(t)));
   return n.id.endsWith('/.github')?[...new Set(['GitHub defaults',...a])]:a.length?a:['Other']};
 const FILL={'GitHub defaults':'#cbd5e1','Nix':'#93c5fd','Ansible':'#fca5a5','OpenTofu':'#fde047','Cribl':'#86efac','Splunk':'#fdba74','AI skills':'#f0abfc','AI agents':'#d8b4fe','Semaphore':'#67e8f9','Terrakube':'#bef264','Other':'#e5e7eb'};
+// The preview image shows the map alone.
+document.body.classList.toggle('still',location.hash==='#still');
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const repo=new Map(G.nodes.map(n=>[n.id,{areas:areas(n),url:n.file_type==='repo'&&n.source_file,name:n.file_type==='deploy'||n.id.endsWith('/.github')?n.label:n.label.split('/')[1]}]));
 const links=G.links.map(l=>({from:l.source,to:l.target,kind:KIND[l.context]||l.context}));

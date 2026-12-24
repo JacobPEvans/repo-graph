@@ -200,8 +200,8 @@ jobs:
           python3 -m http.server 8000 --bind 127.0.0.1 --directory site &
           trap 'kill %1' EXIT
           curl -sf --retry 10 --retry-connrefused -o /dev/null http://127.0.0.1:8000/
-          google-chrome --headless=new --hide-scrollbars --window-size=1600,900 --virtual-time-budget=20000 \
-            --screenshot="$PWD/site/preview.png" http://127.0.0.1:8000/
+          google-chrome --headless=new --hide-scrollbars --window-size=1600,800 --virtual-time-budget=20000 \
+            --screenshot="$PWD/site/preview.png" "http://127.0.0.1:8000/#still"
           test -s site/preview.png
           # The count reaches the status line only after the layout finishes.
           google-chrome --headless=new --virtual-time-budget=20000 --dump-dom http://127.0.0.1:8000/ |
