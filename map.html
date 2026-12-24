@@ -52,19 +52,20 @@ const repo=new Map(G.nodes.map(n=>[n.id,{areas:areas(n),url:n.file_type==='repo'
 const links=G.links.map(l=>({from:l.source,to:l.target,kind:KIND[l.context]||l.context}));
 const options=(all,vals)=>`<option value="">${all}</option>`+[...new Set(vals)].sort().map(v=>`<option value="${esc(v)}">${esc(v)} (${vals.filter(x=>x===v).length})</option>`).join('');
 $('area').innerHTML=options('All areas',[...repo.values()].flatMap(r=>r.areas));$('kind').innerHTML=options('All link types',links.map(l=>l.kind));
+const [ink,bar,field,coral]=['--ink','--bar','--field','--coral'].map(v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim());
 const font='system-ui,sans-serif',pen=document.createElement('canvas').getContext('2d');pen.font='13px '+font;
 
 const cy=cytoscape({container:$('map'),minZoom:.08,maxZoom:4,autoungrabify:true,boxSelectionEnabled:false,style:[
- {selector:'node',style:{shape:'round-rectangle','font-family':font,'font-size':13,color:'#f4efe6'}},
- {selector:'.repo',style:{label:'data(name)',width:'data(w)',height:26,'text-valign':'center','background-color':'#153040','border-width':1,'border-color':'data(fill)'}},
+ {selector:'node',style:{shape:'round-rectangle','font-family':font,'font-size':13,color:ink}},
+ {selector:'.repo',style:{label:'data(name)',width:'data(w)',height:26,'text-valign':'center','background-color':field,'border-width':1,'border-color':'data(fill)'}},
  {selector:'.hub',style:{'border-width':2.5}},
- {selector:'.extra',style:{'background-color':'#0b1d2a','border-style':'dashed'}},
- {selector:'.frame',style:{label:'data(name)','font-weight':'bold','text-valign':'top','text-margin-y':-3,'background-color':'data(fill)','background-opacity':.1,'border-width':1,'border-color':'data(fill)','border-opacity':.45,'font-size':15,padding:10,events:'no'}},
+ {selector:'.extra',style:{'background-color':bar,'border-style':'dashed'}},
+ {selector:'.frame',style:{label:'data(name)','font-weight':'bold','text-valign':'top','text-margin-y':-3,'background-color':'data(fill)','background-opacity':.2,'border-width':1,'border-color':'data(fill)','border-opacity':.7,'font-size':15,padding:10,events:'no'}},
  {selector:'edge',style:{width:1.3,'line-color':'#4d7186',events:'no'}},
  {selector:'.link',style:{display:'none'}},
  {selector:'.dim',style:{opacity:.13}},
- {selector:'.link.hit',style:{display:'element',width:1.8,'line-color':'#ff8a65','curve-style':'round-taxi','taxi-direction':'downward','target-arrow-shape':'triangle','target-arrow-color':'#ff8a65','arrow-scale':.8}},
- {selector:'.pick',style:{'border-width':4,'border-color':'#ff8a65'}}]});
+ {selector:'.link.hit',style:{display:'element',width:1.8,'line-color':coral,'curve-style':'round-taxi','taxi-direction':'downward','target-arrow-shape':'triangle','target-arrow-color':coral,'arrow-scale':.8}},
+ {selector:'.pick',style:{'border-width':4,'border-color':coral}}]});
 
 // Frames hold one area at one level, so lines between frames always point down.
 function frames(){
