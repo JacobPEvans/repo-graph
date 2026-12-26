@@ -37,6 +37,8 @@ jobs:
     permissions:
       contents: read
     strategy:
+      # Scope `all` shares its runners with other jobs.
+      max-parallel: ${{ inputs.scope == 'all' && 2 || 20 }}
       matrix:
         owner: ${{ fromJSON(inputs.owners) }}
     steps:
