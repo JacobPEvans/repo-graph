@@ -19,6 +19,10 @@ on:
         description: Directory that declares the Semaphore templates, as `owner/repository/path`. Scope `all` only.
         type: string
         default: ""
+      runner_label:
+        description: Runner of the jobs. It needs Docker, jq and the GitHub CLI; scope `public` also needs Google Chrome.
+        type: string
+        default: ubuntu-26.04
     secrets:
       GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY:
         required: true
@@ -28,7 +32,7 @@ permissions: {}
 jobs:
   extract:
     name: Extract (${{ matrix.owner }})
-    runs-on: ubuntu-26.04
+    runs-on: ${{ inputs.runner_label }}
     timeout-minutes: ${{ github.event_name == 'pull_request' && 10 || 20 }}
     permissions:
       contents: read
@@ -65,6 +69,8 @@ jobs:
             fi
           fi
           mkdir report
+          # Renovate runs as another user and writes here.
+          install -d -m 1777 "$RUNNER_TEMP/tmp"
           gh api --paginate "orgs/$OWNER/repos?type=$SCOPE&per_page=100" |
             jq -s 'add | map({full_name, owner: {login: .owner.login}, html_url, description, topics, archived, fork, size, visibility})' \
             > report/repos.json
@@ -76,6 +82,8 @@ jobs:
         uses: renovatebot/github-action@6207c0d561960041bfbfef7521f6603c895b286a # v48.0.4
         with:
           token: ${{ steps.app-token.outputs.token }}
+          # A runner in a pod shares only its work folder with its Docker daemon.
+          docker-volumes: ${{ runner.temp }}/tmp:/tmp
         env:
           RENOVATE_PLATFORM: github
           RENOVATE_DRY_RUN: extract
@@ -98,8 +106,8 @@ jobs:
         env:
           NAMES: ${{ steps.repos.outputs.names }}
         run: |
-          jq -e --arg names "$NAMES" '(.repositories | length) == ($names | split(",") | length)' /tmp/renovate-report.json
-          cp /tmp/renovate-report.json report/report.json
+          jq -e --arg names "$NAMES" '(.repositories | length) == ($names | split(",") | length)' "$RUNNER_TEMP/tmp/renovate-report.json"
+          cp "$RUNNER_TEMP/tmp/renovate-report.json" report/report.json
 
       # Renovate leaves its checkouts behind, so the deploy configuration is read from those.
       - name: Read the deploy configuration
@@ -111,7 +119,7 @@ jobs:
           HCL2JSON: tmccombs/hcl2json:0.6.9@sha256:ef5c94eddaf8c364c171f50de7ff22477d68ab787d080e9c43d5c6e0be01af3c
         run: |
           set -o pipefail
-          cd /tmp/renovate/repos/github
+          cd "$RUNNER_TEMP/tmp/renovate/repos/github"
           {
             grep -rlE '^[[:space:]]*cloud[[:space:]]*\{' --include='*.tf' "$OWNER" || true
             if [[ "$SEMAPHORE_ROOT" == "$OWNER"/* ]]; then find "$SEMAPHORE_ROOT" -maxdepth 1 -name '*.tf'; fi
@@ -130,7 +138,7 @@ jobs:
   build:
     name: Build
     needs: extract
-    runs-on: ubuntu-26.04
+    runs-on: ${{ inputs.runner_label }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -185,7 +193,7 @@ jobs:
           jq -r '"\(.nodes | map(select(.file_type == "repo")) | length) repositories, \(.links | length) links, \(.graph.unresolved) unresolved names"' \
             site/graph.json | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Render the pages and their preview
+      - name: Render the pages
         run: |
           jq '[.nodes[] | {key: (.community | tostring), value: .community_name}] | from_entries' \
             site/graph.json > site/.graphify_labels.json
@@ -196,6 +204,10 @@ jobs:
           rm site/.graphify_labels.json
           cp map.html site/index.html
 
+      # The public page is the same page and the only one that shows the preview.
+      - name: Take the preview and check the page
+        if: inputs.scope == 'public'
+        run: |
           # The map reads graph.json, which a browser allows only over HTTP.
           python3 -m http.server 8000 --bind 127.0.0.1 --directory site &
           trap 'kill %1' EXIT
