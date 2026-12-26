@@ -204,6 +204,16 @@ jobs:
           rm site/.graphify_labels.json
           cp map.html site/index.html
 
+      # The caller publishes each site as a release, so its last one shows whether this graph is complete.
+      - name: Compare the graph with the last release
+        if: inputs.scope != 'public'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R "$GITHUB_REPOSITORY" -p repo-graph-site.tar.gz -O - | tar -xzO ./graph.json > last.json
+          jq -es 'map([.nodes, .links | length]) as [$last, $new] | $new[0] >= $last[0] * 0.9 and $new[1] >= $last[1] * 0.9' \
+            last.json site/graph.json
+
       # The public page is the same page and the only one that shows the preview.
       - name: Take the preview and check the page
         if: inputs.scope == 'public'
