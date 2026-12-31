@@ -9,6 +9,5 @@ before adding a parser.
 - In `map.html`, use a Cytoscape.js or ELK option before writing drawing or graph code.
 - This repository and its logs are public. Never print an unresolved repository name.
 
-Map colors name each area's best-known vendor unless that color is taken.
-Ansible: #FF4D5E; OpenTofu: #FFDA18; Nix: #7F9FF5; Splunk: #F56BB5; Cribl: #19D3D3;
-AI: #E88A5A; Secrets: #B48CF2; Observability: #86CC5E; GitHub defaults and Shared defaults: #D5DEE5; Other: #8FA5B2.
+Each area of the map has one color, in `COLOR` in `map.html`. A new area takes the color of its best-known vendor,
+unless another area has it. Both Ansible areas share one color.

@@ -4,22 +4,22 @@ An interactive map of how the public repositories in the JacobPEvans organizatio
 
 [![Repository dependency graph](https://jacobpevans.github.io/repo-graph/preview.png)](https://jacobpevans.github.io/repo-graph/)
 
-**[Open the graph](https://jacobpevans.github.io/repo-graph/)**. Each repository
-sits to the right of what it depends on. Click or search for one to trace what it inherits from and what a change to it
-could affect. Filter by area or by kind of link. The
+**[Open the graph](https://jacobpevans.github.io/repo-graph/)**. Each area is one
+frame. An arrow runs from an area to each area that uses it. Click or search for a repository to trace what it inherits
+from and what a change to it could affect. Filter by area or by kind of link. The
 [network view](https://jacobpevans.github.io/repo-graph/graph.html) shows the same links grouped by organization.
 
-Repositories that 20 or more others use share the frame "Shared defaults", with dependency lines like every other
-frame. The overview draws one line between frames for each cross-area dependency pair and weights it by link count.
-A repository trace leaves out a redundant edge when it reaches the same dependency through another repository, but
-its counts include every link.
+A line has the color of the area that is used, and it is thicker for more links. A trace draws every link of the
+repository, also the links inside its own area. The map leaves out a repository that is empty.
 
-Area colors follow the map legend in `AGENTS.md`; amber marks the dependency chain for a traced repository.
+Each area has its own color; `COLOR` in [`map.html`](map.html) lists them. Amber marks a traced chain.
 
 ## Areas
 
 A repository's GitHub topics decide its areas; `TOPICS` in [`map.html`](map.html) lists them. The first
-match is the frame it is drawn in, and the area filter uses every match.
+match is the frame it is drawn in, and the area filter uses every match. Ansible has two areas: collections and
+roles in one, and the playbook repositories that run them in the other. A repository without a matching topic takes
+the area that the last word of its organization's name gives.
 
 ## What a link means
 
