@@ -24,7 +24,8 @@ select:hover,button:hover,input[list]:hover{border-color:var(--teal)}
 #say{position:fixed;left:16px;bottom:16px;z-index:1;margin:0;max-width:calc(100vw - 32px);padding:8px 14px;border:1px solid var(--edge);border-radius:10px;background:var(--bar)}
 #map{flex:1;min-height:0}
 .still :is(header,#say),body:not(.still) #open{display:none}
-.still #map{mask:linear-gradient(90deg,#0000,#000 12% 88%,#0000),linear-gradient(#0000,#000 14% 86%,#0000);mask-composite:intersect}
+/* Full height of the picture: headless Chrome lays the page out in a lower window. */
+.still #map{flex:none;height:420px;mask:linear-gradient(90deg,#0000,#000 12% 88%,#0000),linear-gradient(#0000,#000 14% 86%,#0000);mask-composite:intersect}
 #open{position:fixed;right:20px;bottom:20px;width:64px;padding:17px;border-radius:18px;background:var(--teal);color:var(--bg);box-shadow:0 4px 24px #0009}
 </style></head><body>
 <header><h1>Repository map</h1>
