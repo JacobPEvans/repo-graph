@@ -51,7 +51,8 @@ def relation:
     graph: {unresolved: ($references + $targets | map(.to | select($known[.] | not)) | unique)},
     nodes: ([
       $repos[0][] | .owner.login as $owner
-      | select(((.archived or .fork) | not) or (.full_name | IN($linked[])))
+      # An empty repository has size 0 and is never read.
+      | select(((.archived or .fork or .size == 0) | not) or (.full_name | IN($linked[])))
       | {id: .full_name, label: .full_name, community: ($owners | index($owner)), community_name: $owner,
          file_type: "repo", source_file: .html_url, description: (.description // ""),
          topics: (.topics // [])}
