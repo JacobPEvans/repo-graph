@@ -10,9 +10,9 @@ from and what a change to it could affect. Filter by area or by kind of link. Th
 [network view](https://jacobpevans.github.io/repo-graph/graph.html) shows the same links grouped by organization.
 
 A line has the color of the area that is used, and it is thicker for more links. A trace draws every link of the
-repository, also the links inside its own area. The map leaves out a repository that is empty.
+repository, also the links inside its own area. The map leaves out an empty repository that has no link.
 
-Each area has its own color; `COLOR` in [`map.html`](map.html) lists them. Amber marks a traced chain.
+Each area has a color; `COLOR` in [`map.html`](map.html) lists them. Amber marks a traced chain.
 
 ## Areas
 
