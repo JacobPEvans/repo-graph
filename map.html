@@ -23,7 +23,9 @@ select:hover,button:hover,input[list]:hover{border-color:var(--teal)}
 :focus-visible{outline:2px solid var(--coral);outline-offset:2px}
 #say{position:fixed;left:16px;bottom:16px;z-index:1;margin:0;max-width:calc(100vw - 32px);padding:8px 14px;border:1px solid var(--edge);border-radius:10px;background:var(--bar)}
 #map{flex:1;min-height:0}
-.still :is(header,#say){display:none}
+.still :is(header,#say),body:not(.still) #open{display:none}
+.still #map{mask:linear-gradient(90deg,#0000,#000 12% 88%,#0000),linear-gradient(#0000,#000 14% 86%,#0000);mask-composite:intersect}
+#open{position:fixed;right:20px;bottom:20px;width:64px;padding:17px;border-radius:18px;background:var(--teal);color:var(--bg);box-shadow:0 4px 24px #0009}
 </style></head><body>
 <header><h1>Repository map</h1>
 <label>Area<select id="area"></select></label>
@@ -32,6 +34,7 @@ select:hover,button:hover,input[list]:hover{border-color:var(--teal)}
 <label class="tick"><input type="checkbox" id="ups" checked>Include what they inherit from</label>
 <p id="say" aria-live="polite">Loading the map…</p><a href="graph.html">Network view</a><button id="fit">Show all</button></header>
 <main id="map" role="img" aria-label="Map of repositories, shared defaults at the top. Use Trace a repository to explore it by keyboard."></main>
+<svg id="open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
 <script crossorigin="anonymous" integrity="sha512-ZUzcjoUUHfp4aMW4lvc9FmRtnRRsTRnfXcFgR6n8sAZyIK/+vxMxo9cnME5wMwG6KJdMD/HcStj5520vskz3Kg==" src="https://cdnjs.cloudflare.com/ajax/libs/elkjs/0.12.2/elk.bundled.js"></script>
 <script crossorigin="anonymous" integrity="sha512-fVJZBJFQRvDqfPJE7Srn85qL1yGxeevqgvBmxliQijV/qjJnWfFjEJWFqeqHBHIKtKfVXJvm+mRU+wB8xihl6w==" src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.35.1/cytoscape.min.js"></script>
 <script crossorigin="anonymous" integrity="sha512-N/IoSyzuq2Wj3rtRy5Xd/5lwNdc0C4baK0mEhXOqnrT3DZPGC8oxHyqpebKa2Wr4JHNYpJz4WibyewA6knwVUg==" src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape-elk/2.4.0/cytoscape-elk.js"></script>
@@ -45,8 +48,8 @@ const areas=n=>{
   const a=Object.keys(TOPICS).filter(k=>TOPICS[k].some(t=>n.topics.includes(t)));
   return n.id.endsWith('/.github')?[...new Set(['GitHub defaults',...a])]:a.length?a:['Other']};
 const FILL={'GitHub defaults':'#cbd5e1','Nix':'#93c5fd','Ansible':'#fca5a5','OpenTofu':'#fde047','Cribl':'#86efac','Splunk':'#fdba74','AI skills':'#f0abfc','AI agents':'#d8b4fe','Semaphore':'#67e8f9','Terrakube':'#bef264','Other':'#e5e7eb'};
-// The preview image shows the map alone.
-document.body.classList.toggle('still',location.hash==='#still');
+// The preview image shows a readable part of the map with an expand sign.
+const still=document.body.classList.toggle('still',location.hash==='#still');
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const repo=new Map(G.nodes.map(n=>[n.id,{areas:areas(n),url:n.file_type==='repo'&&n.source_file,name:n.file_type==='deploy'||n.id.endsWith('/.github')?n.label:n.label.split('/')[1]}]));
 const links=G.links.map(l=>({from:l.source,to:l.target,kind:KIND[l.context]||l.context}));
@@ -112,7 +115,9 @@ function routes(){
     e.style({'edge-distances':'endpoints','source-endpoint':end(a,e.source()),'target-endpoint':end(b,e.target()),...bendPoints.length?{'curve-style':'segments',
       'segment-weights':bendPoints.map(p=>((p.x-a.x)*dx+(p.y-a.y)*dy)/len**2).join(' '),'segment-distances':bendPoints.map(p=>(dx*(p.y-a.y)-dy*(p.x-a.x))/len).join(' ')}:{'curve-style':'straight'}})})
 }
-function show(){cy.resize();cy.fit(cy.nodes(),20);if(cy.zoom()>1.2){cy.zoom(1.2);cy.center()}}
+// The preview shows the repository that most others depend on, and what sits below it.
+function sample(){cy.zoom(.9);cy.center(cy.nodes('.repo').max(n=>n.outdegree()).ele.parent());cy.panBy({x:170,y:-100})}
+function show(){cy.resize();if(still)return sample();cy.fit(cy.nodes(),20);if(cy.zoom()>1.2){cy.zoom(1.2);cy.center()}}
 function trace(n){
   const same=!n||n.hasClass('pick');cy.elements().removeClass('dim hit pick');$('say').textContent=text;
   if(same){$('find').value='';return}
