@@ -23,7 +23,7 @@ header a{line-height:40px}
 select:hover,button:hover,input[list]:hover{border-color:var(--teal)}
 :focus-visible{outline:2px solid var(--coral);outline-offset:2px}
 #say{position:fixed;left:16px;bottom:16px;z-index:1;margin:0;max-width:calc(100vw - 32px);padding:8px 14px;border:1px solid var(--edge);border-radius:10px;background:var(--bar)}
-#map{flex:1;min-height:0;margin-bottom:60px}
+#map{flex:1;min-height:0}
 .still :is(header,#say),body:not(.still) #open{display:none}
 /* Full height of the picture: headless Chrome lays the page out in a lower window. */
 .still #map{flex:none;margin:0;height:420px;mask:linear-gradient(90deg,#0000,#000 12% 88%,#0000),linear-gradient(#0000,#000 14% 86%,#0000);mask-composite:intersect}
@@ -44,64 +44,70 @@ select:hover,button:hover,input[list]:hover{border-color:var(--teal)}
 const G=await fetch('graph.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).catch(e=>{document.getElementById('say').textContent='The graph data did not load. Reload the page to try again.';throw e});
 const KIND={'reusable-workflow':'GitHub Actions','action':'GitHub Actions','renovate-preset':'Renovate presets','nix-flake':'Nix flakes','tofu-module':'OpenTofu modules','ansible-galaxy':'Ansible collections','version-pin':'Version pins','pre-commit':'Pre-commit hooks','terrakube-workspace':'Terrakube workspaces','semaphore-template':'Semaphore templates'};
 // A repository belongs to every area that one of its GitHub topics names. The first is its main area.
-const TOPICS={'Ansible':['ansible','ansible-collection','ansible-role'],'OpenTofu':['opentofu','terraform','terrakube'],'Cribl':['cribl','cribl-pack','cribl-edge','cribl-stream'],'Splunk':['splunk','splunk-app'],'Nix':['nix','nix-flakes','nix-darwin','home-manager'],'AI skills':['agent-skills'],'AI agents':['ai-agents','ai','claude-code','agent-skills','llm','codex','mcp'],'GitHub defaults':['organization-defaults','community-health-files','github-actions']};
+const TOPICS={'Ansible':['ansible','ansible-collection','ansible-role'],'OpenTofu':['opentofu','terraform','terrakube'],'Cribl':['cribl','cribl-pack','cribl-edge','cribl-stream'],'Splunk':['splunk','splunk-app'],'Nix':['nix','nix-flakes','nix-darwin','home-manager'],'Secrets':['openbao','vault','secrets','secrets-management'],'Observability':['observability','grafana','prometheus','opentelemetry','monitoring'],'AI skills':['agent-skills'],'AI agents':['ai-agents','ai','claude-code','agent-skills','llm','codex','mcp'],'GitHub defaults':['organization-defaults','community-health-files','github-actions']};
 const areas=n=>{
   if(n.file_type==='deploy')return[n.community_name];
   const a=Object.keys(TOPICS).filter(k=>TOPICS[k].some(t=>n.topics.includes(t)));
   return n.id.endsWith('/.github')?[...new Set(['GitHub defaults',...a])]:a.length?a:['Other']};
-// Coral is AI, reef green is platform and automation, and amber is what the reader picks.
-const AI=['AI skills','AI agents'];
+// Area colors follow the legend in AGENTS.md; amber highlights a traced dependency chain.
 // The preview image shows a readable part of the map with an expand sign.
 const still=document.body.classList.toggle('still',location.hash==='#still');
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const repo=new Map(G.nodes.map(n=>[n.id,{areas:areas(n),url:n.file_type==='repo'&&n.source_file,name:n.file_type==='deploy'||n.id.endsWith('/.github')?n.label:n.label.split('/')[1]}]));
-// Shared defaults are what this many repositories use. They get one frame and no lines.
+const repo=new Map(G.nodes.map(n=>[n.id,{areas:areas(n),topics:n.topics||[],url:n.file_type==='repo'&&n.source_file,name:n.file_type==='deploy'||n.id.endsWith('/.github')?n.label:n.label.split('/')[1]}]));
+// Repositories used by this many others share one frame.
 const SHARED=20,users=Map.groupBy(G.links,l=>l.target),shared=id=>new Set(users.get(id)?.map(l=>l.source)).size>=SHARED;
 const links=G.links.map(l=>({from:l.source,to:l.target,kind:KIND[l.context]||l.context}));
 const options=(all,vals)=>`<option value="">${all}</option>`+[...new Set(vals)].sort().map(v=>`<option value="${esc(v)}">${esc(v)} (${vals.filter(x=>x===v).length})</option>`).join('');
 $('area').innerHTML=options('All areas',[...repo.values()].flatMap(r=>r.areas));$('kind').innerHTML=options('All link types',links.map(l=>l.kind));
 const [ink,bar,field,soft,teal,coral,amber]=['--ink','--bar','--field','--soft','--teal','--coral','--amber'].map(v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim());
-const color=a=>AI.includes(a)?coral:a==='Shared defaults'?soft:teal;
+const color=a=>({"Ansible": "#FF4D5E", "OpenTofu": "#FFDA18", "Nix": "#7F9FF5", "Splunk": "#F56BB5", "Cribl": "#19D3D3", "AI agents": "#E88A5A", "AI skills": "#E88A5A", "Secrets": "#B48CF2", "Observability": "#86CC5E", "GitHub defaults": "#D5DEE5", "Shared defaults": "#D5DEE5", "Other": "#8FA5B2"})[a]||soft;
 await document.fonts.load('13px Geist').catch(()=>{});
 const font='Geist,system-ui,sans-serif',pen=document.createElement('canvas').getContext('2d');pen.font='13px '+font;
 
 const cy=cytoscape({container:$('map'),minZoom:.08,maxZoom:4,autoungrabify:true,boxSelectionEnabled:false,style:[
  {selector:'node',style:{shape:'round-rectangle','font-family':font,'font-size':13,color:ink}},
- {selector:'.repo',style:{label:'data(name)',width:'data(w)',height:26,'corner-radius':8,'text-valign':'center','background-color':field,'border-width':1,'border-color':'data(fill)'}},
- {selector:'.hub',style:{'border-width':2.5}},
+ {selector:'.repo',style:{label:'data(name)',width:'data(w)',height:26,'corner-radius':8,'text-valign':'center','background-color':field,'border-width':.25,'border-color':'data(fill)'}},
  {selector:'.extra',style:{'background-color':bar,'border-style':'dashed'}},
- {selector:'.frame',style:{label:'data(name)','font-weight':'bold','text-valign':'top','text-margin-y':-3,'background-color':'data(fill)','background-opacity':.1,'border-width':1.5,'border-color':'data(fill)','border-opacity':.8,'corner-radius':16,'font-size':15,padding:10,events:'no'}},
+ {selector:'.frame',style:{label:'data(name)','font-weight':'bold','text-valign':'top','text-margin-y':-3,'background-color':'data(fill)','background-opacity':.16,'border-width':.375,'border-color':'data(fill)','border-opacity':.8,'corner-radius':16,'font-size':15,padding:10,events:'no'}},
  {selector:'.flow',style:{'background-opacity':0,'border-width':0,padding:0,events:'no'}},
  {selector:'edge',style:{width:1.5,'line-color':'#5f8598',events:'no'}},
+ {selector:'.line',style:{width:'data(width)','line-color':'data(color)','line-cap':'round',events:'no'}},
  {selector:'.link',style:{display:'none'}},
  {selector:'.dim',style:{opacity:.13}},
  {selector:'.link.hit.main',style:{display:'element',width:1.8,'line-color':amber,'curve-style':'round-taxi','taxi-direction':'rightward','target-arrow-shape':'triangle','target-arrow-color':amber,'arrow-scale':.8}},
- {selector:'.pick',style:{'border-width':4,'border-color':amber}}]});
+ {selector:'.pick',style:{'border-width':.25,'border-color':ink}}]});
 
-const FLOW={'elk.algorithm':'layered','elk.direction':'RIGHT','elk.edgeRouting':'ORTHOGONAL','elk.padding':'[top=0,left=0,bottom=0,right=0]','elk.layered.mergeEdges':'true','elk.spacing.nodeNode':'20','elk.layered.spacing.nodeNodeBetweenLayers':'36','elk.layered.nodePlacement.strategy':'NETWORK_SIMPLEX','elk.layered.compaction.postCompaction.strategy':'EDGE_LENGTH'};
-// Frames hold one area at one level, so lines between frames always point right.
+const FLOW={'elk.algorithm':'layered','elk.direction':'RIGHT','elk.edgeRouting':'ORTHOGONAL','elk.padding':'[top=0,left=0,bottom=0,right=0]','elk.layered.mergeEdges':'true','elk.spacing.nodeNode':'36','elk.layered.spacing.nodeNodeBetweenLayers':'48','elk.layered.nodePlacement.strategy':'NETWORK_SIMPLEX','elk.layered.compaction.postCompaction.strategy':'EDGE_LENGTH'};
 function frames(){
-  const use=cy.edges().filter(e=>!shared(e.source().id())&&!shared(e.target().id())),net=cy.nodes().union(use);
-  // A link is spare when the repository already gets its target through another one.
+  const use=cy.edges('.link').filter(e=>!shared(e.source().id())&&!shared(e.target().id()));
   use.filter(e=>!e.source().outgoers(use).targets().difference(e.target()).some(n=>{const on=n.successors(use);return on.has(e.target())&&!on.has(e.source())})).addClass('main');
-  const loops=net.tarjanStronglyConnected().components.map(c=>c.nodes()),of=new Map,lv=new Map,out=new Map;
-  loops.forEach(c=>c.forEach(n=>{of.set(n.id(),c)}));
-  const level=c=>{if(!lv.has(c))lv.set(c,Math.max(-1,...c.incomers('edge').intersection(use).sources().difference(c).map(n=>level(of.get(n.id()))))+1);return lv.get(c)};
-  for(const c of loops){
-    const area=shared(c[0].id())?'Shared defaults':repo.get(c[0].id()).areas[0],key=c.length>1?'loop '+c[0].id():c[0].edgesWith(cy.nodes()).intersection(use).empty()?area:area+level(c);
-    if(!out.has(key))out.set(key,{id:'frame '+key,name:c.length>1?'Depend on each other':area,fill:color(area),in:cy.collection()});
-    out.get(key).in=out.get(key).in.union(c)}
-  const list=[...out.values()].sort((a,b)=>b.in.length-a.in.length),at=new Map(list.flatMap(f=>f.in.map(n=>[n.id(),f.id])));
-  const lines=new Set(use.map(e=>JSON.stringify([at.get(e.source().id()),at.get(e.target().id())])));
+  const groups=new Map,at=new Map;
+  const frame=id=>{
+    const r=repo.get(id),slug=id.slice(id.lastIndexOf('/')+1);
+    if(shared(id))return'Shared defaults';
+    if(r.topics.some(t=>t==='ansible-collection'||t==='ansible-role')||slug.startsWith('ansible-collection-'))return'Ansible collections';
+    if(r.areas.includes('Ansible'))return'Ansible playbooks';
+    return r.areas[0]==='AI skills'||r.areas[0]==='AI agents'?'AI':r.areas[0]||'Other'
+  };
+  for(const n of cy.nodes('.repo')){
+    const name=frame(n.id()),fill=color(name==='AI'?'AI agents':name.startsWith('Ansible ')?'Ansible':name);
+    if(!groups.has(name))groups.set(name,{id:'frame '+name,name,fill,nodes:[]});
+    groups.get(name).nodes.push(n);at.set(n.id(),name)}
+  const lines=new Map;
+  cy.edges('.link').forEach(e=>{
+    const source=at.get(e.data('source')),target=at.get(e.data('target'));
+    if(!source||!target||source===target)return;
+    const key=JSON.stringify([source,target]),line=lines.get(key)||{source,target,count:0};
+    line.count++;lines.set(key,line)});
+  const degree=new Map([...groups.keys()].map(name=>[name,0]));
+  for(const line of lines.values()){degree.set(line.source,degree.get(line.source)+1);degree.set(line.target,degree.get(line.target)+1)}
+  if(cy.nodes('.repo').length===repo.size&&(new Set([...groups.values()].map(f=>f.name)).size!==groups.size||[...degree.values()].some(n=>n===0)))throw Error('Every frame needs a unique name and a dependency');
   cy.add({data:{id:'flow'},classes:'flow'});
-  for(const f of list){
-    const w=Math.max(...f.in.map(n=>pen.measureText(n.data('name')).width))+22;
-    cy.add({data:{id:f.id,name:`${f.name} (${f.in.length})`,fill:f.fill},classes:'frame'});f.in.data('w',w).move({parent:f.id})}
-  cy.add([...lines].map(l=>JSON.parse(l)).filter(([a,b])=>a!==b).map(([source,target])=>({data:{source,target},classes:'line'})));
-  // Drop a line when a longer path already joins the same two frames.
-  const spare=cy.edges('.line').filter(e=>e.source().outgoers('.line').targets().difference(e.target()).some(n=>n.successors('node.frame').has(e.target())));
-  spare.remove();
-  // Frames with lines form one block, and all other frames are packed around it.
+  for(const f of groups.values()){
+    const w=Math.max(...f.nodes.map(n=>pen.measureText(n.data('name')).width))+22;
+    cy.add({data:{id:f.id,name:`${f.name} (${f.nodes.length})`,fill:f.fill},classes:'frame'});
+    cy.collection(f.nodes).data('w',w).move({parent:f.id})}
+  cy.add([...lines.values()].map(l=>({data:{source:groups.get(l.source).id,target:groups.get(l.target).id,width:Math.min(4,1+Math.log2(l.count)),color:groups.get(l.source).fill},classes:'line'})));
   cy.edges('.line').connectedNodes().move({parent:'flow'});
   if(cy.$('#flow').isChildless())cy.$('#flow').remove();
 }
@@ -113,7 +119,7 @@ function draw(){
   cy.add(E.map(l=>({data:{source:l.to,target:l.from},classes:'link'})));
   const match=cy.nodes().filter(n=>(!area||repo.get(n.id()).areas.includes(area))&&(!kind||used.has(n.id()))),extra=$('ups').checked?match.predecessors('node').difference(match):cy.collection();
   match.union(extra).absoluteComplement().nodes().remove();
-  extra.addClass('extra');cy.nodes().filter(n=>n.outdegree()).addClass('hub');
+  extra.addClass('extra');
   text=cy.nodes().empty()?'Nothing matches both filters.':`${match.length} ${match.some(n=>!repo.get(n.id()).url)?'boxes':'repositories'}${extra.length?`, plus ${extra.length} they inherit from (dashed)`:''}. Click one to trace it.`;
   $('names').innerHTML=cy.nodes().map(n=>n.id()).sort().map(i=>`<option value="${esc(i)}">`).join('');$('find').value='';$('say').textContent=text;
   if(cy.nodes().empty())return;
@@ -121,7 +127,7 @@ function draw(){
   frames();
   cy.elements('node,.line').layout({name:'elk',fit:false,stop:()=>{routes();show();$('say').textContent=text},
     nodeLayoutOptions:n=>n.hasClass('frame')?{'elk.algorithm':'rectpacking','elk.rectpacking.trybox':'true','elk.aspectRatio':'3','elk.padding':'[top=34,left=10,bottom=10,right=10]','elk.spacing.nodeNode':'8'}:n.hasClass('flow')?FLOW:{},
-    elk:{algorithm:'rectpacking','elk.aspectRatio':'1.8','elk.spacing.nodeNode':'20'}}).run();
+    elk:{algorithm:'rectpacking','elk.aspectRatio':'1.8','elk.spacing.nodeNode':'36'}}).run();
 }
 // cytoscape-elk applies ELK's routes to single boxes only, so apply them to the frames here.
 function routes(){
@@ -135,7 +141,7 @@ function routes(){
 }
 // The preview shows the middle of the part with lines.
 function sample(){cy.zoom(.9);cy.center(cy.$('#flow'));cy.panBy({x:250,y:-80})}
-function show(){cy.resize();if(still)return sample();cy.fit(cy.nodes(),24);if(cy.zoom()>1.2){cy.zoom(1.2);cy.center()}}
+function show(){cy.resize();if(still)return sample();cy.fit(cy.nodes(),24);if(cy.zoom()>1.2)cy.zoom(1.2);if(cy.zoom()<.87)cy.zoom(.87);cy.center()}
 function trace(n){
   const same=!n||n.hasClass('pick');cy.elements().removeClass('dim hit pick');$('say').textContent=text;
   if(same){$('find').value='';return}

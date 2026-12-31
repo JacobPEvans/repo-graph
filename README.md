@@ -9,10 +9,12 @@ sits to the right of what it depends on. Click or search for one to trace what i
 could affect. Filter by area or by kind of link. The
 [network view](https://jacobpevans.github.io/repo-graph/graph.html) shows the same links grouped by organization.
 
-Repositories that 20 or more others use share the frame "Shared defaults" and get no lines. The map also leaves out a
-line when the repository already gets the same thing through another one. A trace always counts every link.
+Repositories that 20 or more others use share the frame "Shared defaults", with dependency lines like every other
+frame. The overview draws one line between frames for each cross-area dependency pair and weights it by link count.
+A repository trace leaves out a redundant edge when it reaches the same dependency through another repository, but
+its counts include every link.
 
-Coral marks AI, reef green marks platform and automation, and amber marks what you picked.
+Area colors follow the map legend in `AGENTS.md`; amber marks the dependency chain for a traced repository.
 
 ## Areas
 
