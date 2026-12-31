@@ -4,10 +4,15 @@ An interactive map of how the public repositories in the JacobPEvans organizatio
 
 [![Repository dependency graph](https://jacobpevans.github.io/repo-graph/preview.png)](https://jacobpevans.github.io/repo-graph/)
 
-**[Open the graph](https://jacobpevans.github.io/repo-graph/)**. Shared defaults sit at the top, and each repository
-sits below what it depends on. Click or search for one to trace what it inherits from and what a change to it could
-affect. Filter by area or by kind of link. The [network view](https://jacobpevans.github.io/repo-graph/graph.html) shows
-the same links grouped by organization.
+**[Open the graph](https://jacobpevans.github.io/repo-graph/)**. Each repository
+sits to the right of what it depends on. Click or search for one to trace what it inherits from and what a change to it
+could affect. Filter by area or by kind of link. The
+[network view](https://jacobpevans.github.io/repo-graph/graph.html) shows the same links grouped by organization.
+
+Repositories that 20 or more others use share the frame "Shared defaults" and get no lines. The map also leaves out a
+line when the repository already gets the same thing through another one. A trace always counts every link.
+
+Coral marks AI, reef green marks platform and automation, and amber marks what you picked.
 
 ## Areas
 
