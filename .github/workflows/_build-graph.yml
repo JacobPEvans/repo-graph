@@ -130,7 +130,7 @@ jobs:
             grep -rlE '^[[:space:]]*cloud[[:space:]]*\{' --include='*.tf' "$OWNER" || true
             if [[ "$SEMAPHORE_ROOT" == "$OWNER"/* ]]; then
               find "$SEMAPHORE_ROOT" -maxdepth 1 -name '*.tf'
-              find "$SEMAPHORE_ROOT" -path "$SEMAPHORE_ROOT/config/jobs/*.yml"
+              find "$SEMAPHORE_ROOT" -maxdepth 3 -path "$SEMAPHORE_ROOT/config/jobs/*.yml"
             fi
           } | sort -u | while read -r file; do
             case "$file" in
