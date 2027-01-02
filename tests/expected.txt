@@ -8,7 +8,9 @@ acme/app requires/version-pin other/collector
 semaphore/app-backup uses/semaphore-template acme/app
 semaphore/app-site uses/semaphore-template acme/app
 semaphore/shells-sync uses/semaphore-template acme/shells
+semaphore/web-shells uses/semaphore-template acme/shells
+semaphore/web-site uses/semaphore-template acme/app
 terrakube/acme/module/main.tf uses/terrakube-workspace acme/module
 terrakube/infra uses/terrakube-workspace acme/infra
 unresolved acme/hidden
-nodes 13
+nodes 15

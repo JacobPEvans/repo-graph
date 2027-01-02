@@ -16,7 +16,9 @@ on:
         type: string
         default: public
       semaphore_root:
-        description: Directory that declares the Semaphore templates, as `owner/repository/path`. Scope `all` only.
+        description: >-
+          Directory that declares the Semaphore templates in `*.tf` and `config/jobs/*.yml`, as
+          `owner/repository/path`. Scope `all` only.
         type: string
         default: ""
       runner_label:
@@ -119,16 +121,25 @@ jobs:
           SEMAPHORE_ROOT: ${{ inputs.semaphore_root }}
           # renovate: datasource=docker depName=tmccombs/hcl2json
           HCL2JSON: tmccombs/hcl2json:0.6.9@sha256:ef5c94eddaf8c364c171f50de7ff22477d68ab787d080e9c43d5c6e0be01af3c
+          # renovate: datasource=docker depName=mikefarah/yq
+          YQ: mikefarah/yq:4.55.1@sha256:fa87b3ad7c976c0bed64906caf15d7038da29b47d70259a613aa7694de6dc71b
         run: |
           set -o pipefail
           cd "$RUNNER_TEMP/tmp/renovate/repos/github"
           {
             grep -rlE '^[[:space:]]*cloud[[:space:]]*\{' --include='*.tf' "$OWNER" || true
-            if [[ "$SEMAPHORE_ROOT" == "$OWNER"/* ]]; then find "$SEMAPHORE_ROOT" -maxdepth 1 -name '*.tf'; fi
+            if [[ "$SEMAPHORE_ROOT" == "$OWNER"/* ]]; then
+              find "$SEMAPHORE_ROOT" -maxdepth 1 -name '*.tf'
+              find "$SEMAPHORE_ROOT" -path "$SEMAPHORE_ROOT/config/jobs/*.yml"
+            fi
           } | sort -u | while read -r file; do
-            docker run --rm -v "$PWD:/src:ro" "$HCL2JSON" "/src/$file" |
-              jq --arg file "$file" '($file | split("/")) as $path
-                | {repo: ($path[0:2] | join("/")), file: ($path[2:] | join("/")), hcl: .}'
+            case "$file" in
+              *.tf) kind="hcl"; reader=("$HCL2JSON") ;;
+              *) kind="jobs"; reader=("$YQ" --yaml-fix-merge-anchor-to-spec -o=json 'explode(.)') ;;
+            esac
+            docker run --rm -v "$PWD:/src:ro" "${reader[@]}" "/src/$file" |
+              jq --arg file "$file" --arg kind "$kind" '($file | split("/")) as $path
+                | {repo: ($path[0:2] | join("/")), file: ($path[2:] | join("/")), ($kind): .}'
           done | jq -s . > "$GITHUB_WORKSPACE/report/tofu.json"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
