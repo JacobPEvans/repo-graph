@@ -40,7 +40,7 @@ A private build can also link what deploys a repository. The public graph has no
 | Kind | Source |
 | --- | --- |
 | `terrakube-workspace` | A `cloud` block in OpenTofu |
-| `semaphore-template` | A template in the OpenTofu directory that `semaphore_root` names |
+| `semaphore-template` | A template in the OpenTofu directory that `semaphore_root` names, or a job in its `config/jobs/*.yml` |
 
 A template that takes its repository from an inventory does not appear.
 

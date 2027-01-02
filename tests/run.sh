@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Covers one link per kind, a moved repo, a hidden target, a third-party target, and an unlinked archived and an empty repo.
-# Covers a named and an unnamed workspace, and templates from a catalog and from a resource.
+# Covers a named and an unnamed workspace, and templates from a catalog, a job file and a resource.
 set -euo pipefail
 cd "$(dirname "$0")"
 
